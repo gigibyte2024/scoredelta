@@ -17,7 +17,9 @@ class Policy:
         if not 0 < self.alpha < 1:
             raise ValueError("alpha must be between 0 and 1.")
         if not (0 < self.accuracy_drop <= 100 and 0 < self.recall_drop <= 100):
-            raise ValueError("Enter drops in percentage points above 0 and at most 100.")
+            raise ValueError(
+                "Enter drops in percentage points above 0 and at most 100."
+            )
         if min(self.min_cases, self.min_positives) < 1:
             raise ValueError("Minimum sample sizes must be positive.")
 
@@ -28,7 +30,10 @@ def ratio(numerator, denominator):
 
 def metrics(tp, fp, tn, fn):
     return {
-        "tp": tp, "fp": fp, "tn": tn, "fn": fn,
+        "tp": tp,
+        "fp": fp,
+        "tn": tn,
+        "fn": fn,
         "accuracy": (tp + tn) / (tp + fp + tn + fn),
         "recall": ratio(tp, tp + fn),
         "precision": ratio(tp, tp + fp),
@@ -51,12 +56,18 @@ def check(metric, denominator, minimum, threshold, wins, losses, baseline, candi
     elif denominator < minimum:
         status = "insufficient"
     return {
-        "metric": metric, "denominator": denominator, "minimum": minimum,
-        "baseline": baseline[metric], "candidate": candidate[metric],
+        "metric": metric,
+        "denominator": denominator,
+        "minimum": minimum,
+        "baseline": baseline[metric],
+        "candidate": candidate[metric],
         "delta_pp": ratio(100 * (wins - losses), denominator),
-        "threshold_pp": threshold, "wins": wins, "losses": losses,
+        "threshold_pp": threshold,
+        "wins": wins,
+        "losses": losses,
         "p": exact_p(wins, losses) if status == "eligible" else None,
-        "adjusted_p": None, "status": status,
+        "adjusted_p": None,
+        "status": status,
     }
 
 
@@ -69,20 +80,40 @@ def summarize(key, counts, policy):
         new[truth, after] += count
 
     def scores(pairs):
-        return metrics(tp=pairs[1,1], fp=pairs[0,1], tn=pairs[0,0], fn=pairs[1,0])
+        return metrics(tp=pairs[1, 1], fp=pairs[0, 1], tn=pairs[0, 0], fn=pairs[1, 0])
 
     baseline, candidate = scores(old), scores(new)
     n = sum(counts.values())
     positives = baseline["tp"] + baseline["fn"]
-    recovered = counts[1,0,1]
-    missed = counts[1,1,0]
-    accuracy = check("accuracy", n, policy.min_cases, policy.accuracy_drop,
-                     recovered + counts[0,1,0], missed + counts[0,0,1], baseline, candidate)
-    recall = check("recall", positives, policy.min_positives, policy.recall_drop,
-                   recovered, missed, baseline, candidate)
+    recovered = counts[1, 0, 1]
+    missed = counts[1, 1, 0]
+    accuracy = check(
+        "accuracy",
+        n,
+        policy.min_cases,
+        policy.accuracy_drop,
+        recovered + counts[0, 1, 0],
+        missed + counts[0, 0, 1],
+        baseline,
+        candidate,
+    )
+    recall = check(
+        "recall",
+        positives,
+        policy.min_positives,
+        policy.recall_drop,
+        recovered,
+        missed,
+        baseline,
+        candidate,
+    )
     return {
-        "column": key[0], "value": key[1], "cases": n, "positives": positives,
-        "baseline": baseline, "candidate": candidate,
+        "column": key[0],
+        "value": key[1],
+        "cases": n,
+        "positives": positives,
+        "baseline": baseline,
+        "candidate": candidate,
         "fn_change": candidate["fn"] - baseline["fn"],
         "checks": [accuracy, recall],
     }
@@ -119,7 +150,10 @@ def compare(counts, policy):
     if not eligible:
         decision = "insufficient_evidence"
     return {
-        "decision": decision, "flags": flags, "skipped": len(checks) - eligible,
+        "decision": decision,
+        "flags": flags,
+        "skipped": len(checks) - eligible,
         "inconclusive": sum(c["status"] == "inconclusive" for c in checks),
-        "eligible_tests": eligible, "groups": groups,
+        "eligible_tests": eligible,
+        "groups": groups,
     }

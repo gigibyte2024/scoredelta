@@ -9,14 +9,20 @@ REQUIRED = ("case_id", "y_true", "baseline", "candidate")
 
 def read_cases(path: Path, groups: list[str]) -> dict:
     if len(set(groups)) != len(groups) or set(groups).intersection(REQUIRED):
-        raise ValueError("Choose distinct group columns separate from the required fields.")
+        raise ValueError(
+            "Choose distinct group columns separate from the required fields."
+        )
 
     counts = {(None, None): Counter()}
     seen = set()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
         header = next(reader, [])
-        if not header or any(not name.strip() for name in header) or len(set(header)) != len(header):
+        if (
+            not header
+            or any(not name.strip() for name in header)
+            or len(set(header)) != len(header)
+        ):
             raise ValueError("Provide a header with unique, nonempty column names.")
         missing = set(REQUIRED).union(groups) - set(header)
         if missing:
@@ -36,7 +42,9 @@ def read_cases(path: Path, groups: list[str]) -> dict:
 
             decisions = tuple(row[name] for name in REQUIRED[1:])
             if not all(value in ("0", "1") for value in decisions):
-                raise ValueError(location + "y_true, baseline and candidate must each be 0 or 1.")
+                raise ValueError(
+                    location + "y_true, baseline and candidate must each be 0 or 1."
+                )
             outcome = tuple(map(int, decisions))
             counts[None, None][outcome] += 1
             for name in groups:

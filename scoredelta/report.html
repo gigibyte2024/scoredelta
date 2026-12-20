@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>ScoreDelta | Model review</title>
+<style>
+* { box-sizing: border-box }
+body { margin: auto; max-width: 1280px; padding: 3vw; background: #fbfaf7; color: #183144;
+       font: 15px/1.55 system-ui, sans-serif; font-variant-numeric: tabular-nums }
+header { border-top: 5px solid #137769; border-bottom: 1px solid #ccd8d6; padding: 20px 0 }
+header strong { color: #096357; font-size: 18px }
+h1, h2 { font-family: Georgia, serif; font-weight: normal; line-height: 1.2 }
+h1 { font-size: 38px; margin: 12px 0 }
+h2 { margin: 32px 0 10px; font-size: 26px }
+div { overflow: auto }
+table { width: 100%; border-collapse: collapse; background: white; font-size: 14px }
+th, td { text-align: right; white-space: nowrap; padding: 10px; border-bottom: 1px solid #dee4e5 }
+th:first-child { text-align: left }
+thead { background: #183144; color: white }
+.review { color: #802b12; background: #ffe9de }
+.inconclusive { background: #fff2cd }
+.insufficient, .undefined { background: #eef1f2; color: #53616b }
+aside { padding: 12px 16px; margin: 14px 0; border-left: 4px solid }
+footer { overflow-wrap: anywhere; color: #53616b; font-size: 12px }
+@media print {
+  body { padding: 0 }
+  div { overflow: visible }
+  th, td { white-space: normal; padding: 3px; font-size: 10px }
+}
+</style>
+</head>
+<body>
+{% set cfg = report.settings %}
+{% set decisions = {'review':'Review requested', 'no_configured_flag':'No configured flag',
+                    'insufficient_evidence':'Insufficient evidence'} %}
+{% set labels = {'review':'Review', 'inconclusive':'Inconclusive', 'within_limit':'Within limit',
+                 'undefined':'Undefined', 'insufficient':'Too few cases'} %}
+{% macro name(g) -%}
+  {% if g.column is none %}All cases{% else %}{{ g.column }} = {% if g.value is none %}(missing){% else %}“{{ g.value }}”{% endif %}{% endif %}
+{%- endmacro %}
+<header>
+<strong>ScoreDelta</strong> &nbsp; / &nbsp; {{ cfg.baseline_id }} → {{ cfg.candidate_id }}
+<h1>{{ decisions[report.decision] }}</h1>
+{{ "{:,}".format(report.groups[0].cases) }} paired cases · {{ report.flags }} flagged ·
+{{ report.inconclusive }} inconclusive · {{ report.skipped }} skipped
+</header>
+{% for g in report.groups %}
+  {% for c in g.checks if c.status in ['review', 'inconclusive'] %}
+  <aside class="{{ c.status }}">
+    <b>{{ labels[c.status] }} · {{ name(g) }}</b><br>
+    {{ c.metric|capitalize }} fell from {{ c.baseline|pct }} to {{ c.candidate|pct }}.
+    {% if c.metric == 'recall' %}Missed positives went from {{ g.baseline.fn }} to {{ g.candidate.fn }}.{% endif %}
+  </aside>
+  {% endfor %}
+{% endfor %}
+<h2>Accuracy and recall</h2>
+<p>Change is candidate minus baseline in percentage points (pp). Recall counts actual positives only.
+Wins and losses show how many predictions became correct or incorrect.</p>
+<div><table>
+<thead><tr><th>Group</th><th>Metric</th><th>Cases</th><th>Baseline</th><th>Candidate</th>
+<th>Change (pp)</th><th>Wins / losses</th><th>Adjusted p</th><th>Result</th></tr></thead>
+<tbody>
+{% for g in report.groups %}
+  {% for c in g.checks %}
+  <tr class="{{ c.status }}">
+    <th>{{ name(g) }}</th><td>{{ c.metric|capitalize }}</td><td>{{ c.denominator }}</td>
+    <td>{{ c.baseline|pct }}</td><td>{{ c.candidate|pct }}</td>
+    <td>{{ "%+.2f"|format(c.delta_pp) if c.delta_pp is not none else 'N/A' }}</td>
+    <td>{{ c.wins }} / {{ c.losses }}</td>
+    <td>{{ "%.8g"|format(c.adjusted_p) if c.adjusted_p is not none else 'N/A' }}</td>
+    <td>{{ labels[c.status] }}</td>
+  </tr>
+  {% endfor %}
+{% endfor %}
+</tbody></table></div>
+<h2>Error counts and tradeoffs</h2>
+<p>Each pair shows baseline → candidate. A missed positive is a false negative. A false alarm is a false positive.</p>
+<div><table>
+<thead><tr><th>Group</th><th>Positives</th><th>Missed positives</th><th>False alarms</th>
+<th>Precision</th><th>False positive rate</th></tr></thead>
+<tbody>
+{% for g in report.groups %}
+<tr><th>{{ name(g) }}</th><td>{{ g.positives }}</td>
+<td>{{ g.baseline.fn }} → {{ g.candidate.fn }}</td><td>{{ g.baseline.fp }} → {{ g.candidate.fp }}</td>
+<td>{{ g.baseline.precision|pct }} → {{ g.candidate.precision|pct }}</td>
+<td>{{ g.baseline.false_positive_rate|pct }} → {{ g.candidate.false_positive_rate|pct }}</td></tr>
+{% endfor %}
+</tbody></table></div>
+<h2>Review policy</h2>
+<p>Flag accuracy drops of at least {{ cfg.accuracy_drop }} pp on {{ cfg.min_cases }} or more cases,
+or recall drops of at least {{ cfg.recall_drop }} pp on {{ cfg.min_positives }} or more actual positives.
+Both require an adjusted p-value below {{ cfg.alpha }}.</p>
+<p>ScoreDelta used exact two-sided McNemar tests with Holm correction across {{ report.eligible_tests }}
+eligible comparisons. This assumes independent cases and groups chosen in advance.
+Inconclusive means the drop reached the size threshold but the evidence fell short.
+Undefined means a zero denominator. Skipped checks give no assurance. A reviewer decides whether to release.</p>
+<footer>ScoreDelta {{ report.version }} · Input SHA-256 {{ report.input_sha256 }}</footer>
+</body>
+</html>
