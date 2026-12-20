@@ -56,7 +56,11 @@ footer { overflow-wrap: anywhere; color: #53616b; font-size: 12px }
 <h1>{{ decisions[report.decision] }}</h1>
 {{ "{:,}".format(report.groups[0].cases) }} paired cases · {{ report.flags }} flagged ·
 {{ report.inconclusive }} inconclusive · {{ report.skipped }} skipped
+{% if cfg.baseline_cutoff or cfg.candidate_cutoff %}
+<p>Applied cutoffs · {{ cfg.baseline_cutoff or 'unspecified' }} → {{ cfg.candidate_cutoff or 'unspecified' }}</p>
+{% endif %}
 </header>
+{% for warning in report.warnings %}<p><small>{{ warning }}</small></p>{% endfor %}
 {% if report.discovery is defined %}
 {% set discovery = report.discovery %}
 <section>
@@ -102,7 +106,7 @@ Wins and losses show how many predictions became correct or incorrect.</p>
     <td>{{ "%+.2f"|format(c.delta_pp) if c.delta_pp is not none else 'N/A' }}</td>
     <td>{{ c.wins }} / {{ c.losses }}</td>
     <td>{{ "%.8g"|format(c.adjusted_p) if c.adjusted_p is not none else 'N/A' }}</td>
-    <td>{{ labels[c.status] }}</td>
+    <td>{{ labels[c.status] }}{% if c.status == 'insufficient' %} (min {{ c.minimum }}){% elif c.status == 'undefined' %} (no positives){% endif %}</td>
   </tr>
   {% endfor %}
 {% endfor %}

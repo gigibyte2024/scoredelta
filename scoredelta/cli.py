@@ -2,14 +2,12 @@
 
 import argparse
 import csv
-import hashlib
-from dataclasses import asdict
 from importlib.metadata import version
 from pathlib import Path
 
-from .data import read_cases
+from .analysis import analyze
 from .report import write_report
-from .review import Policy, compare
+from .review import Policy
 
 
 def main():
@@ -35,6 +33,16 @@ def main():
         "--version", action="version", version="ScoreDelta " + version("scoredelta")
     )
     parser.add_argument("--out", type=Path, default=Path("review"))
+    parser.add_argument("--baseline-cutoff", help="Description only, e.g. 0.50")
+    parser.add_argument(
+        "--candidate-cutoff", help="Description only, e.g. 0.60 for new visitors"
+    )
+    parser.add_argument(
+        "--excluded",
+        type=int,
+        default=0,
+        help="Unresolved cases excluded before export",
+    )
     parser.add_argument("--baseline-id", default="baseline")
     parser.add_argument("--candidate-id", default="candidate")
     parser.add_argument(
@@ -61,24 +69,18 @@ def main():
             args.min_positives,
             args.alpha,
         )
-        if args.discover:
-            from .discovery import discover
-
-            report = discover(args.csv, args.discover, args.group, policy)
-        else:
-            report = compare(read_cases(args.csv, args.group), policy)
-        report["version"] = version("scoredelta")
-        report["settings"] = {
-            **asdict(policy),
-            "baseline_id": args.baseline_id,
-            "candidate_id": args.candidate_id,
-            "group": args.group,
-        }
-        digest = hashlib.sha256()
-        with args.csv.open("rb") as source:
-            for block in iter(lambda: source.read(65536), b""):
-                digest.update(block)
-        report["input_sha256"] = digest.hexdigest()
+        report = analyze(
+            args.csv,
+            version=version("scoredelta"),
+            policy=policy,
+            groups=args.group,
+            columns=args.discover,
+            baseline_id=args.baseline_id,
+            candidate_id=args.candidate_id,
+            baseline_cutoff=args.baseline_cutoff,
+            candidate_cutoff=args.candidate_cutoff,
+            excluded=args.excluded,
+        )
         write_report(report, args.out, args.csv)
     except (ValueError, OSError, csv.Error) as exc:
         parser.error(str(exc))

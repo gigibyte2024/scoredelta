@@ -9,16 +9,19 @@ def percent(value):
     return "N/A" if value is None else f"{value:.2%}"
 
 
-def write_report(report, folder, source):
+def render(report):
     env = Environment(
         loader=PackageLoader("scoredelta", ""),
         autoescape=True,
         undefined=StrictUndefined,
     )
     env.filters["pct"] = percent
-    html = env.get_template("report.html").render(report=report)
+    return env.get_template("report.html").render(report=report)
+
+
+def write_report(report, folder, source):
     files = {
-        folder / "report.html": html,
+        folder / "report.html": render(report),
         folder / "summary.json": json.dumps(report, indent=2, allow_nan=False) + "\n",
     }
     folder.mkdir(parents=True, exist_ok=True)
