@@ -2,3 +2,5 @@ include examples/*.csv examples/reproduce.py
 include benchmarks/run.py
 include docs/*.md docs/*.png
 recursive-include tests *.py
+
+include web/*.py web/*.js web/*.html web/*.css

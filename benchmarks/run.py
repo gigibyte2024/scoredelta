@@ -82,7 +82,7 @@ def main():
     if args.save_example:
         args.save_example.parent.mkdir(parents=True, exist_ok=True)
         with args.save_example.open("x", newline="") as stream:
-            writer = csv.writer(stream)
+            writer = csv.writer(stream, lineterminator="\n")
             writer.writerow(["case_id", "y_true", "baseline", "candidate", *COLUMNS])
             for case in simulate(args.seed, True):
                 writer.writerow([case.id, *case.outcome, *case.features.values()])

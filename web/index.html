@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Compare binary classifiers, check changes in recall and accuracy, and find affected groups directly in your browser."
+    />
+    <title>ScoreDelta · Model review</title>
+    <link rel="icon" href="data:," />
+    <link rel="stylesheet" href="style.css" />
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <div class="brand">
+          <svg viewBox="0 0 36 36" width="35" aria-hidden="true">
+            <path fill="#10725d" d="M1 32 18 2l17 30H24l-6-11-6 11z" />
+            <circle fill="#dd5a34" cx="18" cy="30" r="3" /></svg
+          >ScoreDelta
+        </div>
+        <a href="https://github.com/gigibyte2024/scoredelta#readme">Documentation ↗</a>
+      </nav>
+    </header>
+    <main>
+      <div class="intro">
+        <div>
+          <h1>Model review</h1>
+          <p>Find where a new classifier loses ground, even when accuracy improves.</p>
+        </div>
+        <button id="upload">Compare your CSV <span>↗</span></button>
+      </div>
+      <div class="sources">
+        <label for="sample">Example</label>
+        <select id="sample">
+          <option disabled hidden value="custom">Your CSV</option>
+          <option selected value="threshold">Shopping · Higher cutoff</option>
+          <option value="original">Shopping · Model replacement</option>
+          <option value="interaction">Simulation · Discover groups</option>
+        </select>
+        <a id="csv" download>Sample CSV ↓</a>
+      </div>
+      <p id="notice" role="status">Loading example…</p>
+      <article hidden id="result">
+        <div class="top">
+          <div>
+            <small id="source"></small>
+            <h2 id="decision"></h2>
+          </div>
+          <div class="actions">
+            <a id="html" download="report.html">HTML ↓</a><a id="json" download="summary.json">JSON ↓</a>
+          </div>
+        </div>
+        <div id="deck"></div>
+        <div class="panes">
+          <section>
+            <h3>Where performance changed</h3>
+            <p>Candidate minus baseline in percentage points</p>
+            <div id="chart"></div>
+          </section>
+          <section>
+            <h3>Review notes</h3>
+            <div id="notes"></div>
+          </section>
+        </div>
+        <div class="top">
+          <h3>Paired comparisons</h3>
+          <label><input type="checkbox" id="filter" /> Only flagged</label>
+        </div>
+        <div class="scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Group</th>
+                <th>Metric</th>
+                <th>Cases</th>
+                <th>Baseline</th>
+                <th>Candidate</th>
+                <th>Change</th>
+                <th>Adjusted p</th>
+                <th>Result</th>
+              </tr>
+            </thead>
+            <tbody id="checks"></tbody>
+          </table>
+        </div>
+        <p id="empty" hidden>No flags for this comparison.</p>
+        <p id="policy"></p>
+        <details>
+          <summary>Error counts and tradeoffs</summary>
+          <div class="scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Group</th>
+                  <th>Positives</th>
+                  <th>False negatives</th>
+                  <th>False positives</th>
+                  <th>Precision</th>
+                  <th>False positive rate</th>
+                </tr>
+              </thead>
+              <tbody id="errors"></tbody>
+            </table>
+          </div>
+        </details>
+      </article>
+      <footer>
+        ScoreDelta · Runs in your browser. Your CSV stays on this device.
+        <a href="https://github.com/gigibyte2024/scoredelta">View source ↗</a>
+      </footer>
+    </main>
+    <dialog id="dialog" aria-labelledby="dialogTitle">
+      <form id="form">
+        <div class="top">
+          <h2 id="dialogTitle">Compare your CSV</h2>
+          <button type="button" class="quiet" id="close" aria-label="Close">×</button>
+        </div>
+        <p>
+          One row per case. Include <code>case_id, y_true, baseline, candidate</code> with final 0/1
+          decisions and any categorical fields. <a href="threshold.csv" download>Get an example</a>
+        </p>
+        <label class="file"
+          >Choose a CSV · up to 5 MB<input id="file" type="file" accept=".csv,text/csv" required
+        /></label>
+        <div class="grid">
+          <label
+            >Baseline name<input name="baseline_id" required value="Baseline" maxlength="80"
+          /></label>
+          <label
+            >Candidate name<input name="candidate_id" required value="Candidate" maxlength="80"
+          /></label>
+        </div>
+        <p id="help">
+          Choose known groups to compare or discover combinations automatically. Discovery reserves half
+          the cases for evaluation.
+        </p>
+        <div id="fields"></div>
+        <details>
+          <summary>Review settings</summary>
+          <div class="grid">
+            <label
+              >Accuracy drop (pp)<input
+                name="accuracy_drop"
+                type="number"
+                min="0.001"
+                max="100"
+                step="any"
+                value="3"
+                required
+            /></label>
+            <label
+              >Recall drop (pp)<input
+                name="recall_drop"
+                type="number"
+                min="0.001"
+                max="100"
+                step="any"
+                value="5"
+                required
+            /></label>
+            <label
+              >Minimum cases<input name="min_cases" type="number" min="1" value="100" required
+            /></label>
+            <label
+              >Minimum positives<input name="min_positives" type="number" min="1" value="30" required
+            /></label>
+            <label
+              >Significance level<input
+                name="alpha"
+                type="number"
+                step="any"
+                min="0.000001"
+                max="0.999999"
+                value="0.05"
+                required
+            /></label>
+            <label
+              >Excluded before export<input name="excluded" type="number" min="0" value="0" required
+            /></label>
+            <label
+              >Baseline cutoff<input name="baseline_cutoff" placeholder="Already applied" maxlength="90"
+            /></label>
+            <label
+              >Candidate cutoff<input
+                name="candidate_cutoff"
+                placeholder="Already applied"
+                maxlength="90"
+            /></label>
+          </div>
+        </details>
+        <p id="status" role="status">
+          The first run downloads the Python engine. For sensitive data, use the offline CLI.
+        </p>
+        <button id="submit">Run comparison</button>
+      </form>
+    </dialog>
+  </body>
+</html>
