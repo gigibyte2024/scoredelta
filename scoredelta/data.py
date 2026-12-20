@@ -2,18 +2,26 @@
 
 import csv
 from collections import Counter
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 
 REQUIRED = ("case_id", "y_true", "baseline", "candidate")
 
 
-def read_cases(path: Path, groups: list[str]) -> dict:
+@dataclass
+class Case:
+    id: str
+    outcome: tuple[int, int, int]
+    features: dict[str, str | None]
+
+
+def cases(path: Path, groups: list[str]) -> Iterator[Case]:
     if len(set(groups)) != len(groups) or set(groups).intersection(REQUIRED):
         raise ValueError(
             "Choose distinct group columns separate from the required fields."
         )
 
-    counts = {(None, None): Counter()}
     seen = set()
     with path.open(encoding="utf-8-sig", newline="") as stream:
         reader = csv.reader(stream, strict=True)
@@ -46,13 +54,23 @@ def read_cases(path: Path, groups: list[str]) -> dict:
                     location + "y_true, baseline and candidate must each be 0 or 1."
                 )
             outcome = tuple(map(int, decisions))
-            counts[None, None][outcome] += 1
-            for name in groups:
-                key = (name, row[name] or None)
-                if key not in counts:
-                    counts[key] = Counter()
-                counts[key][outcome] += 1
+            yield Case(case_id, outcome, {name: row[name] or None for name in groups})
 
     if not seen:
         raise ValueError("No data rows found.")
+
+
+def aggregate(rows, groups):
+    counts = {(None, None): Counter()}
+    for row in rows:
+        counts[None, None][row.outcome] += 1
+        for name in groups:
+            key = (name, row.features[name])
+            if key not in counts:
+                counts[key] = Counter()
+            counts[key][row.outcome] += 1
     return counts
+
+
+def read_cases(path: Path, groups: list[str]) -> dict:
+    return aggregate(cases(path, groups), groups)

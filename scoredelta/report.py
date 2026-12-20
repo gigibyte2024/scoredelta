@@ -1,6 +1,7 @@
 """Write the browser report and JSON from the same comparison."""
 
 import json
+
 from jinja2 import Environment, PackageLoader, StrictUndefined
 
 

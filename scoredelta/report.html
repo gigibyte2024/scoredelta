@@ -23,6 +23,17 @@ thead { background: #183144; color: white }
 .inconclusive { background: #fff2cd }
 .insufficient, .undefined { background: #eef1f2; color: #53616b }
 aside { padding: 12px 16px; margin: 14px 0; border-left: 4px solid }
+section { margin-top: 20px; padding: 16px 22px; background: #e7f3ee; overflow-wrap: anywhere }
+section h2 { margin-top: 0 }
+section p { margin: 6px 0 }
+small { color: #445c66 }
+th:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 140px }
+aside { overflow-wrap: anywhere; break-inside: avoid }
+.pair { display: grid; grid-template-columns: 84px 1fr 70px; gap: 3px 12px; max-width: 620px; margin-top: 10px; font-size: 13px }
+.track { align-self: center; height: 8px; background: #fff }
+.track span { display: block; height: 100%; background: #183144 }
+.track .candidate { background: #b34220 }
+.pair b { text-align: right }
 footer { overflow-wrap: anywhere; color: #53616b; font-size: 12px }
 @media print {
   body { padding: 0 }
@@ -38,7 +49,7 @@ footer { overflow-wrap: anywhere; color: #53616b; font-size: 12px }
 {% set labels = {'review':'Review', 'inconclusive':'Inconclusive', 'within_limit':'Within limit',
                  'undefined':'Undefined', 'insufficient':'Too few cases'} %}
 {% macro name(g) -%}
-  {% if g.column is none %}All cases{% else %}{{ g.column }} = {% if g.value is none %}(missing){% else %}“{{ g.value }}”{% endif %}{% endif %}
+  {% if g.rule is defined %}{{ g.rule }} · {{ g.value }}{% elif g.column is none %}All cases{% else %}{{ g.column }} = {% if g.value is none %}(missing){% else %}“{{ g.value }}”{% endif %}{% endif %}
 {%- endmacro %}
 <header>
 <strong>ScoreDelta</strong> &nbsp; / &nbsp; {{ cfg.baseline_id }} → {{ cfg.candidate_id }}
@@ -46,12 +57,33 @@ footer { overflow-wrap: anywhere; color: #53616b; font-size: 12px }
 {{ "{:,}".format(report.groups[0].cases) }} paired cases · {{ report.flags }} flagged ·
 {{ report.inconclusive }} inconclusive · {{ report.skipped }} skipped
 </header>
+{% if report.discovery is defined %}
+{% set discovery = report.discovery %}
+<section>
+<h2>Subgroup discovery</h2>
+<p>Used {{ discovery.training_cases }} cases to learn rules from {{ discovery.columns|join(', ') }}.
+All results below use the other {{ discovery.heldout_cases }} cases, including the overall comparison.</p>
+{% for rule in discovery.rules %}
+<p><strong>{{ rule.name }}</strong> · {{ rule.label }}<br>
+<small>Selected by {{ rule.learned_on }} · {{ rule.heldout_cases }} held-out cases{% if not rule.heldout_cases %} · No evaluation possible{% endif %}</small></p>
+{% else %}
+<p>No additional rule met the discovery criteria. Small samples or unchanged predictions can leave the trees with no useful split.</p>
+{% endfor %}
+</section>
+{% endif %}
 {% for g in report.groups %}
   {% for c in g.checks if c.status in ['review', 'inconclusive'] %}
   <aside class="{{ c.status }}">
     <b>{{ labels[c.status] }} · {{ name(g) }}</b><br>
-    {{ c.metric|capitalize }} fell from {{ c.baseline|pct }} to {{ c.candidate|pct }}.
+    {{ c.metric|capitalize }} fell by {{ "%.2f"|format(-c.delta_pp) }} percentage points across {{ c.denominator }} {{ 'actual positives' if c.metric == 'recall' else 'cases' }}.
     {% if c.metric == 'recall' %}Missed positives went from {{ g.baseline.fn }} to {{ g.candidate.fn }}.{% endif %}
+    <div class="pair">
+      {% for model in ['baseline', 'candidate'] %}
+      <span>{{ model|capitalize }}</span>
+      <div class="track"><span class="{{ model }}" style="width:{{ c[model]|pct }}"></span></div>
+      <b>{{ c[model]|pct }}</b>
+      {% endfor %}
+    </div>
   </aside>
   {% endfor %}
 {% endfor %}
@@ -93,9 +125,9 @@ Wins and losses show how many predictions became correct or incorrect.</p>
 or recall drops of at least {{ cfg.recall_drop }} pp on {{ cfg.min_positives }} or more actual positives.
 Both require an adjusted p-value below {{ cfg.alpha }}.</p>
 <p>ScoreDelta used exact two-sided McNemar tests with Holm correction across {{ report.eligible_tests }}
-eligible comparisons. This assumes independent cases and groups chosen in advance.
+eligible comparisons. This assumes independent cases. Choose the input columns before reviewing results.
 Inconclusive means the drop reached the size threshold but the evidence fell short.
-Undefined means a zero denominator. Skipped checks give no assurance. A reviewer decides whether to release.</p>
+Undefined means a zero denominator. Groups with too few cases are skipped. Skipped checks give no assurance. A reviewer decides whether to release.</p>
 <footer>ScoreDelta {{ report.version }} · Input SHA-256 {{ report.input_sha256 }}</footer>
 </body>
 </html>

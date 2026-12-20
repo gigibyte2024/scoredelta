@@ -8,8 +8,8 @@ from importlib.metadata import version
 from pathlib import Path
 
 from .data import read_cases
-from .review import Policy, compare
 from .report import write_report
+from .review import Policy, compare
 
 
 def main():
@@ -23,6 +23,16 @@ def main():
         action="append",
         default=[],
         help="Repeat for separate categorical breakdowns",
+    )
+    parser.add_argument(
+        "--discover",
+        action="append",
+        default=[],
+        metavar="COLUMN",
+        help="Learn groups on half the CSV. Repeat for each categorical field.",
+    )
+    parser.add_argument(
+        "--version", action="version", version="ScoreDelta " + version("scoredelta")
     )
     parser.add_argument("--out", type=Path, default=Path("review"))
     parser.add_argument("--baseline-id", default="baseline")
@@ -51,8 +61,12 @@ def main():
             args.min_positives,
             args.alpha,
         )
-        counts = read_cases(args.csv, args.group)
-        report = compare(counts, policy)
+        if args.discover:
+            from .discovery import discover
+
+            report = discover(args.csv, args.discover, args.group, policy)
+        else:
+            report = compare(read_cases(args.csv, args.group), policy)
         report["version"] = version("scoredelta")
         report["settings"] = {
             **asdict(policy),
@@ -68,6 +82,12 @@ def main():
         write_report(report, args.out, args.csv)
     except (ValueError, OSError, csv.Error) as exc:
         parser.error(str(exc))
+    if args.discover:
+        info = report["discovery"]
+        print(
+            f"Discovery used {info['training_cases']} cases. "
+            f"Checked {len(info['rules'])} learned rules on {info['heldout_cases']} held-out cases."
+        )
     print(
         f"{report['decision']} | flags={report['flags']} skipped={report['skipped']} | {args.out}/report.html"
     )

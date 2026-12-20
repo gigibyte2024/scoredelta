@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+
 from scoredelta import review as sd
 
 ROOT = Path(__file__).resolve().parents[1]
