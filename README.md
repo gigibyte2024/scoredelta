@@ -28,6 +28,29 @@ scoredelta compare examples/original.csv --group visitor_type --out reports/orig
 
 The candidate improves accuracy and misses more purchases. Expect two recall flags, one overall and one for returning visitors.
 
+## Find unexpected regressions
+
+Use `--group` for known categories. Use `--discover` to learn rules from selected categorical columns. The two modes can be combined.
+
+```sh
+scoredelta compare examples/original.csv --discover visitor_type --out reports/discovery
+```
+
+Discovery uses half the cases to learn up to three rules. It reports **all metrics on the other half**, including the overall comparison. With only a few rows, prefer named groups. Choose up to ten fields with at most 32 training categories each. Avoid identifiers, future outcomes and features created from the predictions.
+
+For a two-field example, generate a synthetic dataset and open the resulting HTML. Choose a fresh CSV path if the example already exists.
+
+```sh
+python benchmarks/run.py --runs 2 --seed 1 --save-example reports/demo.csv
+scoredelta compare reports/demo.csv --discover visitor --discover device --discover day --out reports/demo
+```
+
+The overall accuracy change is just -0.18 percentage points. For new mobile visitors, recall drops by 12.92 points. The report shows 23 additional missed positives in that group.
+
+![Synthetic example showing the new mobile visitor rule and paired changes](docs/discovery.png)
+
+Across 30 planted regressions, the search flagged the exact group in 23 runs. Checking every two-field combination found it in 22. See the [benchmark, controls and limitations](docs/validation.md).
+
 ## Your own predictions
 
 Export the final decisions after applying the model cutoffs. Join by ID and confirm both exports contain the same cases before creating the CSV. ScoreDelta cannot detect cases lost during the join.
@@ -57,6 +80,7 @@ Run `scoredelta --help` for settings. Choose thresholds before reviewing results
 ## Development
 
 - `scoredelta/data.py` validates rows and counts paired decisions.
+- `scoredelta/discovery.py` learns shallow decision trees on a separate split.
 - `scoredelta/review.py` calculates metrics and applies the review policy.
 - `scoredelta/report.py` writes both outputs using the HTML template.
 - `scoredelta/cli.py` handles command options and runs the comparison.
