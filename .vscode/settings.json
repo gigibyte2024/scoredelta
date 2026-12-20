@@ -1,0 +1,12 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}/.venv",
+    "python.testing.unittestEnabled": true,
+    "python.testing.unittestArgs": ["-s", "tests"],
+    "files.exclude": {
+        "**/__pycache__": true,
+        "**/*.egg-info": true,
+        ".ruff_cache": true,
+        ".venv": true,
+        "build": true
+    }
+}
